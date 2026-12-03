@@ -143,7 +143,7 @@ run "module_low_cost" {
       azurerm_kubernetes_cluster.this.local_account_disabled &&
       azurerm_kubernetes_cluster.this.workload_identity_enabled &&
       azurerm_kubernetes_cluster.this.azure_active_directory_role_based_access_control[0].azure_rbac_enabled &&
-      azurerm_kubernetes_cluster.this.api_server_access_profile[0].authorized_ip_ranges == toset(["203.0.113.10/32", "0.0.0.0/32"])
+      azurerm_kubernetes_cluster.this.api_server_access_profile[0].authorized_ip_ranges == toset(["203.0.113.10/32"])
     )
     error_message = "Entra RBAC, workload identity, and restricted API access must remain enabled."
   }

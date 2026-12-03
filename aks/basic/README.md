@@ -10,8 +10,8 @@ This refresh targets fresh deployments, not an in-place migration of old state.
 - Regional node placement, without requiring specific availability zones.
 - Azure Linux, ephemeral OS disks, Azure CNI Overlay with Cilium, and
   Standard Load Balancer egress instead of a dedicated NAT gateway.
-- Public API restricted to your current public IPv4 and cluster egress.
-  `0.0.0.0/32` is AKS's special value for load-balancer egress, not unrestricted access.
+- Public API restricted to your current public IPv4. AKS automatically allows
+  the Standard Load Balancer's outbound public IP during cluster creation.
 - Entra Azure RBAC, local accounts disabled, OIDC/workload identity,
   Azure Policy, and Key Vault CSI secret rotation. No Terraform-generated SSH key.
 - Stable Kubernetes upgrades and NodeImage OS upgrades, with four-hour

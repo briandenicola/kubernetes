@@ -2,7 +2,7 @@ locals {
   zones = var.region == "northcentralus" || var.region == "canadaeast" ? null : var.zones
   authorized_ip_ranges = concat(
     var.authorized_ip_ranges == null ? [] : var.authorized_ip_ranges,
-    var.enable_nat_gateway ? ["${azurerm_public_ip.this[0].ip_address}/32", azurerm_public_ip_prefix.this[0].ip_prefix] : ["0.0.0.0/32"]
+    var.enable_nat_gateway ? ["${azurerm_public_ip.this[0].ip_address}/32", azurerm_public_ip_prefix.this[0].ip_prefix] : []
   )
 }
 
