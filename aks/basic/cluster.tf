@@ -10,6 +10,7 @@ module "cluster" {
   vm_os                              = "AzureLinux"
   os_disk_type                       = "Ephemeral"
   node_count                         = var.node_count
+  zones                              = []
   enable_mesh                        = false
   sku_tier                           = "Free"
   enable_nat_gateway                 = false

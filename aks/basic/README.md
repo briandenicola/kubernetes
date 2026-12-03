@@ -7,6 +7,7 @@ This refresh targets fresh deployments, not an in-place migration of old state.
 
 - Free control plane with one shared system/workload pool: initially two
   `Standard_D4ads_v5` nodes, autoscaling between one and two.
+- Regional node placement, without requiring specific availability zones.
 - Azure Linux, ephemeral OS disks, Azure CNI Overlay with Cilium, and
   Standard Load Balancer egress instead of a dedicated NAT gateway.
 - Public API restricted to your current public IPv4 and cluster egress.

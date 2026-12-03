@@ -98,6 +98,7 @@ run "module_low_cost" {
     tags                       = "Basic AKS Cluster"
     sdlc_environment           = "dev"
     node_count                 = 2
+    zones                      = []
     authorized_ip_ranges       = ["203.0.113.10/32"]
     enable_mesh                = false
     sku_tier                   = "Free"
@@ -109,6 +110,11 @@ run "module_low_cost" {
     enable_defender            = false
     automatic_channel_upgrade  = "stable"
     node_os_channel_upgrade    = "NodeImage"
+  }
+
+  assert {
+    condition     = length(coalesce(azurerm_kubernetes_cluster.this.default_node_pool[0].zones, [])) == 0
+    error_message = "The basic pool must not request availability zones unsupported by its regional VM SKU."
   }
 
   assert {
