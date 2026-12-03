@@ -18,7 +18,7 @@ resource "azurerm_subnet" "nodes" {
 #   resource_group_name             = azurerm_resource_group.this.name
 #   virtual_network_name            = azurerm_virtual_network.this.name
 #   address_prefixes                = [local.api_subnet_cidir]
- 
+
 #   delegation {
 #     name = "aks-delegation"
 
@@ -50,10 +50,10 @@ resource "azurerm_subnet" "compute" {
 }
 
 resource "azurerm_subnet" "alb" {
-  name                                          = "alb"
-  resource_group_name                           = azurerm_resource_group.this.name
-  virtual_network_name                          = azurerm_virtual_network.this.name
-  address_prefixes                              = [local.alb_subnet_cidir]
+  name                 = "alb"
+  resource_group_name  = azurerm_resource_group.this.name
+  virtual_network_name = azurerm_virtual_network.this.name
+  address_prefixes     = [local.alb_subnet_cidir]
   delegation {
     name = "alb-delegation"
 

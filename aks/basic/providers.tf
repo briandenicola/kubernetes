@@ -1,28 +1,32 @@
 terraform {
-  required_version = ">= 1.0"
+  required_version = ">= 1.7, < 2.0"
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "~> 4"
+      version = "~> 5.15"
     }
-    azapi = {
-      source  = "Azure/azapi"
-      version = "~> 2"
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.7"
     }
-    tls = {
-      source = "hashicorp/tls"
-      version = "~> 4"
+    http = {
+      source  = "hashicorp/http"
+      version = "~> 3.5"
     }
   }
 }
 
 provider "azurerm" {
-  features {
-    resource_group {
-      prevent_deletion_if_contains_resources = false
-    }
-  }
-}
+  resource_providers_to_register = [
+    "Microsoft.Compute",
+    "Microsoft.ContainerService",
+    "Microsoft.ManagedIdentity",
+    "Microsoft.Network",
+    "Microsoft.OperationalInsights",
+    "Microsoft.Insights",
+    "Microsoft.Monitor",
+    "Microsoft.Storage",
+  ]
 
-provider "azapi" {
+  features {}
 }

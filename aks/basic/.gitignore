@@ -1,0 +1,6 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfstate.d/
+tfplan
+!.terraform.lock.hcl

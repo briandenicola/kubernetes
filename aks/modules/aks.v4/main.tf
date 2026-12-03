@@ -38,6 +38,5 @@ resource "azurerm_resource_group" "this" {
     Application = var.tags
     Components  = "AKS; Virtual Network; NSG"
     Environment = var.sdlc_environment
-    DeployedOn  = timestamp()
   }
 }

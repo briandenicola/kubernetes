@@ -1,10 +1,9 @@
-data "azurerm_kubernetes_service_versions" "current" {
-  location = azurerm_resource_group.this.location
-}
-
 locals {
-  zones                = var.region == "northcentralus" || var.region == "canadaeast" ? null : var.zones
-  authorized_ip_ranges = concat(var.authorized_ip_ranges, ["${azurerm_public_ip.this.ip_address}/32", "${azurerm_public_ip_prefix.this.ip_prefix}"])
+  zones = var.region == "northcentralus" || var.region == "canadaeast" ? null : var.zones
+  authorized_ip_ranges = concat(
+    var.authorized_ip_ranges == null ? [] : var.authorized_ip_ranges,
+    var.enable_nat_gateway ? ["${azurerm_public_ip.this[0].ip_address}/32", azurerm_public_ip_prefix.this[0].ip_prefix] : ["0.0.0.0/32"]
+  )
 }
 
 resource "azurerm_kubernetes_cluster" "this" {
@@ -14,6 +13,8 @@ resource "azurerm_kubernetes_cluster" "this" {
     #azurerm_subnet.api,
     azurerm_subnet.nodes,
     azurerm_subnet_nat_gateway_association.nodes,
+    azurerm_nat_gateway_public_ip_association.this,
+    azurerm_nat_gateway_public_ip_prefix_association.this,
     azurerm_role_assignment.aks_role_assignemnt_network,
     azurerm_role_assignment.aks_role_assignemnt_msi
   ]
@@ -23,6 +24,11 @@ resource "azurerm_kubernetes_cluster" "this" {
       default_node_pool.0.node_count,
       kubernetes_version
     ]
+
+    precondition {
+      condition     = !(var.enable_container_insights || var.enable_diagnostics || var.enable_defender) || var.azurerm_log_analytics_workspace_id != null
+      error_message = "Container Insights, diagnostics, and Defender require a Log Analytics workspace."
+    }
   }
 
   name                         = local.aks_name
@@ -31,19 +37,22 @@ resource "azurerm_kubernetes_cluster" "this" {
   node_resource_group          = local.aks_node_rg_name
   kubernetes_version           = var.kubernetes_version
   dns_prefix                   = local.aks_name
-  sku_tier                     = "Standard"
+  sku_tier                     = var.sku_tier
   oidc_issuer_enabled          = true
   workload_identity_enabled    = true
   azure_policy_enabled         = true
   local_account_disabled       = true
-  open_service_mesh_enabled    = false
   run_command_enabled          = false
-  cost_analysis_enabled        = true
+  cost_analysis_enabled        = var.sku_tier != "Free"
   image_cleaner_enabled        = true
   image_cleaner_interval_hours = 48
 
-  automatic_upgrade_channel = "patch"
-  node_os_upgrade_channel   = "SecurityPatch"
+  automatic_upgrade_channel = var.automatic_channel_upgrade
+  node_os_upgrade_channel   = var.node_os_channel_upgrade
+
+  node_provisioning_profile {
+    mode = "Manual"
+  }
 
   api_server_access_profile {
     authorized_ip_ranges = local.authorized_ip_ranges
@@ -59,10 +68,14 @@ resource "azurerm_kubernetes_cluster" "this" {
     identity_ids = [azurerm_user_assigned_identity.aks_identity.id]
   }
 
-  linux_profile {
-    admin_username = "manager"
-    ssh_key {
-      key_data = var.public_key_openssh
+  dynamic "linux_profile" {
+    for_each = var.public_key_openssh == null ? [] : [var.public_key_openssh]
+
+    content {
+      admin_username = "manager"
+      ssh_key {
+        key_data = linux_profile.value
+      }
     }
   }
 
@@ -78,6 +91,7 @@ resource "azurerm_kubernetes_cluster" "this" {
     vm_size                      = var.vm_sku
     zones                        = local.zones
     os_disk_size_gb              = 127
+    os_disk_type                 = var.os_disk_type
     vnet_subnet_id               = azurerm_subnet.nodes.id
     os_sku                       = var.vm_os
     type                         = "VirtualMachineScaleSets"
@@ -89,7 +103,10 @@ resource "azurerm_kubernetes_cluster" "this" {
     only_critical_addons_enabled = var.only_critical_addons_enabled
 
     upgrade_settings {
-      max_surge = "25%"
+      max_surge                     = "25%"
+      drain_timeout_in_minutes      = 30
+      node_soak_duration_in_minutes = 5
+      undrainable_node_behavior     = "Cordon"
     }
   }
 
@@ -98,14 +115,18 @@ resource "azurerm_kubernetes_cluster" "this" {
     service_cidr        = "100.${random_integer.services_cidr.id}.0.0/16"
     pod_cidr            = "100.${random_integer.pod_cidr.id}.0.0/16"
     network_plugin      = "azure"
-    network_plugin_mode = "overlay"
+    network_plugin_mode = var.cni_plugin_mode
     load_balancer_sku   = "standard"
     network_data_plane  = var.network_policy_engine
     network_policy      = var.network_policy_engine
-    outbound_type       = "userAssignedNATGateway"
-    advanced_networking {
-      observability_enabled = true
-      security_enabled      = true
+    outbound_type       = var.enable_nat_gateway ? "userAssignedNATGateway" : "loadBalancer"
+    dynamic "advanced_networking" {
+      for_each = var.enable_advanced_networking ? [true] : []
+
+      content {
+        observability_enabled = true
+        security_enabled      = var.network_policy_engine == "cilium"
+      }
     }
   }
 
@@ -156,16 +177,27 @@ resource "azurerm_kubernetes_cluster" "this" {
     vertical_pod_autoscaler_enabled = true
   }
 
-  oms_agent {
-    log_analytics_workspace_id      = var.azurerm_log_analytics_workspace_id
-    msi_auth_for_monitoring_enabled = var.msi_auth_for_monitoring_enabled
+  dynamic "oms_agent" {
+    for_each = var.enable_container_insights ? [true] : []
+
+    content {
+      log_analytics_workspace_id      = var.azurerm_log_analytics_workspace_id
+      msi_auth_for_monitoring_enabled = var.msi_auth_for_monitoring_enabled
+    }
   }
 
-  monitor_metrics {
+  dynamic "monitor_metrics" {
+    for_each = var.enable_monitor_metrics ? [true] : []
+
+    content {}
   }
 
-  microsoft_defender {
-    log_analytics_workspace_id = var.azurerm_log_analytics_workspace_id
+  dynamic "microsoft_defender" {
+    for_each = var.enable_defender ? [true] : []
+
+    content {
+      log_analytics_workspace_id = var.azurerm_log_analytics_workspace_id
+    }
   }
 
   key_vault_secrets_provider {

@@ -1,11 +1,12 @@
 data "http" "myip" {
-  url = "http://checkip.amazonaws.com/"
+  url = "https://checkip.amazonaws.com/"
+
+  lifecycle {
+    postcondition {
+      condition     = self.status_code == 200 && can(cidrnetmask("${chomp(self.response_body)}/32"))
+      error_message = "Public IPv4 discovery failed; refusing to configure API access."
+    }
+  }
 }
 
 data "azurerm_client_config" "current" {}
-data "azurerm_subscription" "current" {}
-
-resource "tls_private_key" "rsa" {
-  algorithm = "RSA"
-  rsa_bits  = 4096
-}

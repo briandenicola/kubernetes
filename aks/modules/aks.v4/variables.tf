@@ -14,6 +14,8 @@ variable "resource_name" {
 
 variable "public_key_openssh" {
   description = "The public key to use for SSH access to the cluster"
+  type        = string
+  default     = null
 }
 
 variable "vm_sku" {
@@ -32,11 +34,13 @@ variable "sdlc_environment" {
 
 variable "kubernetes_version" {
   description = "The version of Kubernetes to deploy"
+  type        = string
+  default     = null
 }
 
 variable "istio_version" {
   description = "The version of the managed Azure Service Mesh to deploy"
-  type = list(string)
+  type        = list(string)
   default     = ["asm-1-28"]
 }
 
@@ -88,11 +92,13 @@ variable "only_critical_addons_enabled" {
 
 variable "msi_auth_for_monitoring_enabled" {
   description = "Enable MSI auth for monitoring"
-  default     = false
+  default     = true
 }
 
 variable "azurerm_log_analytics_workspace_id" {
   description = "The resource id for the log analytics workspace"
+  type        = string
+  default     = null
 }
 
 variable "cni_plugin_mode" {
@@ -101,11 +107,65 @@ variable "cni_plugin_mode" {
 }
 
 variable "enable_addons" {
-  default = false 
+  description = "Deprecated compatibility input; upgrade settings and networking are now managed natively."
+  default     = false
 }
 
 variable "network_policy_engine" {
   description = "The network policy engine to use"
   default     = "cilium"
-  
+
+}
+
+variable "sku_tier" {
+  description = "AKS control-plane tier"
+  type        = string
+  default     = "Standard"
+
+  validation {
+    condition     = contains(["Free", "Standard", "Premium"], var.sku_tier)
+    error_message = "sku_tier must be Free, Standard, or Premium."
+  }
+}
+
+variable "os_disk_type" {
+  description = "Node OS disk type; Ephemeral requires a VM with sufficient local storage."
+  type        = string
+  default     = "Managed"
+}
+
+variable "enable_nat_gateway" {
+  description = "Use a dedicated NAT gateway; otherwise use Standard Load Balancer egress."
+  type        = bool
+  default     = true
+}
+
+variable "enable_advanced_networking" {
+  description = "Enable paid Advanced Container Networking Services."
+  type        = bool
+  default     = true
+}
+
+variable "enable_container_insights" {
+  description = "Enable Container Insights; requires a Log Analytics workspace."
+  type        = bool
+  default     = true
+}
+
+variable "enable_monitor_metrics" {
+  description = "Enable the Managed Prometheus collection addon."
+  type        = bool
+  default     = true
+}
+
+variable "enable_diagnostics" {
+  description = "Send control-plane diagnostics to Log Analytics."
+  type        = bool
+  default     = true
+}
+
+variable "enable_defender" {
+  description = "Enable paid Defender for Containers integration."
+  type        = bool
+  default     = true
 }

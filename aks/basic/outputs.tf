@@ -1,14 +1,22 @@
 output "AKS_RESOURCE_GROUP" {
-    value = module.cluster.AKS_RESOURCE_GROUP
-    sensitive = false
+  description = "Resource group containing the cluster"
+  value       = module.cluster.AKS_RESOURCE_GROUP
+  sensitive   = false
 }
 
 output "AKS_CLUSTER_NAME" {
-    value = module.cluster.AKS_CLUSTER_NAME
-    sensitive = false
+  description = "AKS cluster name"
+  value       = module.cluster.AKS_CLUSTER_NAME
+  sensitive   = false
 }
 
 output "AKS_CLUSTER_ID" {
-    value = module.cluster.AKS_CLUSTER_ID
-    sensitive = false
+  description = "AKS resource ID"
+  value       = module.cluster.AKS_CLUSTER_ID
+  sensitive   = false
+}
+
+output "AKS_OIDC_ISSUER_URL" {
+  description = "OIDC issuer for workload identity federation"
+  value       = module.cluster.AKS_OIDC_ISSUER_URL
 }
