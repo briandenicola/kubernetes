@@ -51,22 +51,16 @@ tasks:
         sh: az account show --query id -o tsv
 
   up:
-    desc: Review and apply changes, then fetch cluster credentials
+    desc: Apply changes, then fetch cluster credentials
     cmds:
       - task: apply
       - task: creds
 
   apply:
-    desc: Create a fresh plan and request approval before applying
+    desc: Create a fresh plan and apply without prompting
     cmds:
       - task: plan
-      - task: apply-plan
-
-  apply-plan:
-    internal: true
-    cmds:
       - terraform apply tfplan
-    prompt: Apply Terraform changes to the {{.REGION}} environment?
     env:
       ARM_SUBSCRIPTION_ID:
         sh: az account show --query id -o tsv

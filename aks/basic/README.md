@@ -38,7 +38,7 @@ task up
 ```
 
 Tasks use your active Azure subscription and a Terraform workspace per region.
-`task up` generates a fresh plan, asks for approval, applies it, then fetches
+`task up` generates a fresh plan, applies it without prompting, then fetches
 Entra-authenticated credentials. `task apply` omits credential retrieval.
 `task plan` saves a preview; it does not deploy. The `tfplan` file and local
 state may contain sensitive data; do not commit them.
