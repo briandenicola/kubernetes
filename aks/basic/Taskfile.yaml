@@ -1,89 +1,64 @@
 version: '3'
 
 vars:
-  REGION: canadacentral
-  SKU: Standard_D4ads_v5
-  COUNT: '2'
-  TAGS: Basic AKS Cluster
-  DEPLOY_PROMETHEUS: 'false'
-
-env:
-  TF_VAR_region: '{{.REGION}}'
-  TF_VAR_vm_size: '{{.SKU}}'
-  TF_VAR_node_count: '{{.COUNT}}'
-  TF_VAR_tags: '{{.TAGS}}'
-  TF_VAR_enable_managed_offerings: '{{.DEPLOY_PROMETHEUS}}'
-
+  SKU: "Standard_D4ads_v5"
+  DEFAULT_COUNT: 2 
+  DEFAULT_TAG: "Basic AKS Cluster"
+  DEFAULT_REGION: "canadacentral"
+  DEPLOY_PROMETHEUS: false
+  
 tasks:
   default:
-    desc: List available tasks
+    desc: Calls `task --list` 
     cmds:
-      - task --list
-
-  init:
-    desc: Initialize Terraform and select the region workspace
-    cmds:
-      - terraform init -input=false
-      - terraform workspace select -or-create '{{.REGION}}'
-
-  validate:
-    desc: Check formatting and validate configuration without Azure changes
-    cmds:
-      - terraform init -backend=false -input=false
-      - terraform fmt -check -recursive .
-      - terraform fmt -check ../modules/aks.v4
-      - terraform validate
-
-  test:
-    desc: Run mocked Terraform regression tests without Azure access
-    cmds:
-      - terraform init -backend=false -input=false
-      - terraform test
-
-  plan:
-    desc: Preview changes for the selected region
-    cmds:
-      - task: init
-      - terraform validate
-      - terraform plan -input=false -out=tfplan
-    env:
-      ARM_SUBSCRIPTION_ID:
-        sh: az account show --query id -o tsv
+    - task --list
 
   up:
-    desc: Apply changes, then fetch cluster credentials
+    desc: Creates a {{.TAGS}} 
     cmds:
-      - task: apply
-      - task: creds
-
+    - terraform workspace new {{.REGION}} || true
+    - terraform workspace select {{.REGION}}
+    - terraform init
+    - task: apply
+      vars:
+        REGION: '{{.REGION}}'
+        TAGS: '{{.TAG_FOR_RUN}}'
+        NODE_COUNT: '{{default .DEFAULT_COUNT .COUNT }}'
+    - task: creds
+    vars: 
+      REGION: '{{default .DEFAULT_REGION (split " " .CLI_ARGS)._0}}'
+      TAG_FOR_RUN: '{{default .DEFAULT_TAG .TAGS }}'
+      NODE_COUNT: '{{default .DEFAULT_COUNT .COUNT }}'
+      
   apply:
-    desc: Create a fresh plan and apply without prompting
+    desc: Applies the Terraform templates
     cmds:
-      - task: plan
-      - terraform apply tfplan
-    env:
-      ARM_SUBSCRIPTION_ID:
-        sh: az account show --query id -o tsv
+    - terraform apply -auto-approve -compact-warnings
+        -var "region={{.REGION}}" 
+        -var "vm_size={{.SKU}}"
+        -var "node_count={{.NODE_COUNT}}" 
+        -var "tags={{.TAG_FOR_RUN}}" 
+        -var "enable_managed_offerings={{.DEPLOY_PROMETHEUS}}" 
+    vars: 
+      REGION: '{{default .DEFAULT_REGION (split " " .CLI_ARGS)._0}}'
+      NODE_COUNT: '{{default .DEFAULT_COUNT (split " " .CLI_ARGS)._1 }}'
+      TAG_FOR_RUN: '{{default .DEFAULT_TAG (split " " .CLI_ARGS)._2 }}'
 
   creds:
-    desc: Get Entra-authenticated AKS credentials for the selected region
+    desc: Gets AKS credential file
     cmds:
-      - terraform workspace select '{{.REGION}}'
-      - |
-        az aks get-credentials \
-          --resource-group "$(terraform output -raw AKS_RESOURCE_GROUP)" \
-          --name "$(terraform output -raw AKS_CLUSTER_NAME)" \
-          --overwrite-existing
-      - kubelogin convert-kubeconfig -l azurecli
+    - az aks get-credentials -g {{.RG}} -n {{.AKS}} --overwrite-existing
+    - kubelogin convert-kubeconfig -l azurecli
+    vars:
+      RG: 
+        sh: terraform output -raw AKS_RESOURCE_GROUP
+      AKS: 
+        sh: terraform output -raw AKS_CLUSTER_NAME
 
   down:
-    desc: Destroy only resources tracked in the selected region workspace
-    prompt: Destroy the {{.REGION}} environment managed by this Terraform state?
+    desc: Destroys all Azure resources and cleans up Terraform
     cmds:
-      - terraform init -input=false
-      - terraform workspace select '{{.REGION}}'
-      - terraform validate
-      - terraform destroy -input=false -auto-approve
-    env:
-      ARM_SUBSCRIPTION_ID:
-        sh: az account show --query id -o tsv
+    - az group list --tag Application="{{.TAG_FOR_DELETE}}" --query "[].name" -o tsv | xargs -ot -n 1 az group delete -y --verbose --no-wait -n  || true
+    - rm -rf terraform.tfstate.d .terraform.lock.hcl .terraform terraform.tfstate terraform.tfstate.backup .terraform.tfstate.lock.info || true
+    vars:
+      TAG_FOR_DELETE: '{{default .DEFAULT_TAG .TAGS }}'

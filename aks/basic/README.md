@@ -31,25 +31,22 @@ Azure roles. Resource names are generated from `random_pet` and `random_id`.
 
 ```bash
 az login
-task validate
-task test
-task plan
 task up
 ```
 
-Tasks use your active Azure subscription and a Terraform workspace per region.
-`task up` generates a fresh plan, applies it without prompting, then fetches
-Entra-authenticated credentials. `task apply` omits credential retrieval.
-`task plan` saves a preview; it does not deploy. The `tfplan` file and local
-state may contain sensitive data; do not commit them.
+Tasks retain the original `up`, `apply`, `creds`, and `down` workflow.
+`task up` selects a region workspace, initializes Terraform, applies directly
+with `-auto-approve`, then fetches Entra-authenticated credentials.
+`task apply` omits credential retrieval.
 
 ```bash
-task up REGION=southcentralus
+task up -- southcentralus
 task up COUNT=3
 task up DEPLOY_PROMETHEUS=true
 ```
 
-`REGION`, `SKU`, `COUNT`, `TAGS`, and `DEPLOY_PROMETHEUS` can be overridden.
+`SKU`, `COUNT`, `TAGS`, and `DEPLOY_PROMETHEUS` can be overridden.
+Pass the region as a positional argument to `task up`.
 Keep the same overrides on subsequent runs. Alternate VM sizes must support
 127 GiB ephemeral OS disks and AKS system pools; B-series is rejected.
 `COUNT` is the autoscaler maximum, not a fixed running node count.
@@ -72,12 +69,10 @@ kubectl get nodes
 
 ```bash
 task down
-task down REGION=southcentralus
 ```
 
-Destruction requires confirmation and only uses the selected workspace's
-Terraform state. State and lockfiles are retained. Nothing directly edits or
-deletes resources in the AKS-managed node resource group.
+`task down` retains the original tag-based resource-group deletion and local
+Terraform state cleanup, without confirmation prompts.
 
 ## Shared module compatibility
 
